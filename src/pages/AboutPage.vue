@@ -11,16 +11,25 @@ const stats = computed(() => {
   const all = todoStore.allTasks
   return [
     { label: 'Аккаунтов в браузере', value: userStore.users.length },
-    { label: 'Задач создано', value: all.length },
-    { label: 'Задач выполнено', value: all.filter((t) => t.done).length }
+    { label: 'Мои задачи', value: all.length },
+    { label: 'Мои выполненные задачи', value: all.filter((t) => t.done).length }
   ]
 })
 
 const stack = [
   { name: 'Vue 3', text: 'Компоненты и Composition API' },
-  { name: 'Pinia', text: 'Сторы пользователей и задач' },
+  { name: 'Pinia', text: 'Состояние интерфейса и учебной авторизации' },
   { name: 'Vue Router', text: 'Страницы и guard для гостей' },
-  { name: 'persistedstate', text: 'Состояние живёт в localStorage' },
+  {
+    name: 'Domain + Application',
+    text: 'Правила задач и пользовательские сценарии'
+  },
+  { name: 'TodoRepository', text: 'Заменяемые адаптеры хранения задач' },
+  { name: 'localStorage', text: 'Задачи хранятся отдельно от Pinia' },
+  {
+    name: 'pinia-plugin-persistedstate',
+    text: 'Сохраняет аккаунты и текущий вход'
+  },
   { name: 'Vite + Sass', text: 'Сборка и стили' },
   { name: 'TypeScript', text: 'Типы и проверка через vue-tsc' },
   { name: 'ESLint + Prettier', text: 'Проверка кода и форматирование' }
@@ -43,6 +52,10 @@ const history = [
   {
     lab: 'Лаба 9',
     text: 'To-Do переехал на TypeScript, добавлены ESLint и Prettier — вы здесь.'
+  },
+  {
+    lab: 'Лаба 10',
+    text: 'Правила и сценарии задач отделены от Vue и хранения; добавлены даты, приоритеты, метки и представления.'
   }
 ]
 </script>

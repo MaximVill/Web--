@@ -2,7 +2,9 @@ name: Build and publish To-Do
 
 on:
   push:
-    branches: [lab9-TO-DO-TypeScript]
+    branches:
+      - lab9-TO-DO-TypeScript
+      - lab10-To-Do-Architecture-and-Extension
   workflow_dispatch:
 
 permissions:
@@ -24,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: 26.1.0
           cache: npm
       - run: npm ci
       - run: npm run build
