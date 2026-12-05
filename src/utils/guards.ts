@@ -1,5 +1,6 @@
 import type { Task } from '../types/todo'
 import type { User } from '../types/user'
+import { normalizeTask } from '../domain/todo'
 
 // Данные из localStorage приходят как unknown: TypeScript их при выполнении не проверяет
 
@@ -17,13 +18,7 @@ export function isUser(value: unknown): value is User {
 }
 
 export function isTask(value: unknown): value is Task {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.userId === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.done === 'boolean'
-  )
+  return normalizeTask(value) !== null
 }
 
 // Битый JSON считается пустым состоянием

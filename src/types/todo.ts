@@ -1,7 +1,9 @@
-export interface Task {
-  id: string
-  // id владельца из стора пользователей
-  userId: string
-  title: string
-  done: boolean
-}
+export type {
+  Task,
+  TaskPriority,
+  TodoDraft,
+  TodoErrors,
+  TodoField,
+  ValidatedTodoDraft,
+  ValidationResult
+} from '../domain/todo'

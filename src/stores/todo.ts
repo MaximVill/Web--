@@ -1,73 +1,71 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import type { Task } from '../types/todo'
+import { computed, ref, watch } from 'vue'
+import type { Task, TodoDraft, ValidationResult } from '../domain/todo'
 import { useUserStore } from './user'
-import { createId } from '../utils/id'
-import { isTask, parseRecord } from '../utils/guards'
+import { todoService } from '../config/todoService'
 
 // Все задачи лежат в одном списке, у каждой есть userId владельца.
 // Наружу отдаётся только список текущего пользователя.
-export const useTodoStore = defineStore(
-  'todo',
-  () => {
-    const userStore = useUserStore()
-    const allTasks = ref<Task[]>([])
+export const useTodoStore = defineStore('todo', () => {
+  const userStore = useUserStore()
+  const allTasks = ref<Task[]>([])
 
-    const tasks = computed(() =>
-      allTasks.value.filter((t) => t.userId === userStore.currentUserId)
+  watch(
+    () => userStore.currentUserId,
+    (userId) => {
+      allTasks.value = userId ? todoService.list(userId) : []
+    },
+    { immediate: true }
+  )
+
+  const tasks = computed(() => allTasks.value)
+  const doneCount = computed(() => tasks.value.filter((t) => t.done).length)
+
+  function addTask(draft: TodoDraft | string): ValidationResult<Task> | null {
+    const userId = userStore.currentUserId
+    if (!userId) return null
+    const result = todoService.create(
+      userId,
+      typeof draft === 'string' ? { title: draft } : draft
     )
-    const doneCount = computed(() => tasks.value.filter((t) => t.done).length)
-
-    function findOwn(id: string): Task | undefined {
-      return tasks.value.find((t) => t.id === id)
-    }
-
-    function addTask(title: string): void {
-      const userId = userStore.currentUserId
-      if (!userId) return
-      allTasks.value.push({ id: createId(), userId, title, done: false })
-    }
-
-    function updateTask(id: string, title: string): void {
-      const task = findOwn(id)
-      if (task) task.title = title
-    }
-
-    function toggleTask(id: string): void {
-      const task = findOwn(id)
-      if (task) task.done = !task.done
-    }
-
-    function removeTask(id: string): void {
-      if (!findOwn(id)) return
-      allTasks.value = allTasks.value.filter((t) => t.id !== id)
-    }
-
-    return {
-      allTasks,
-      tasks,
-      doneCount,
-      addTask,
-      updateTask,
-      toggleTask,
-      removeTask
-    }
-  },
-  {
-    persist: {
-      key: 'todo_store',
-      pick: ['allTasks'],
-      serializer: {
-        serialize: JSON.stringify,
-        deserialize(raw) {
-          const data = parseRecord(raw)
-          return {
-            allTasks: Array.isArray(data.allTasks)
-              ? data.allTasks.filter(isTask)
-              : []
-          }
-        }
-      }
-    }
+    if (result.ok) allTasks.value = todoService.list(userId)
+    return result
   }
-)
+
+  function updateTask(
+    id: string,
+    draft: Partial<TodoDraft> | string
+  ): ValidationResult<Task> | null {
+    const userId = userStore.currentUserId
+    if (!userId) return null
+    const result = todoService.update(
+      userId,
+      id,
+      typeof draft === 'string' ? { title: draft } : draft
+    )
+    if (result?.ok) allTasks.value = todoService.list(userId)
+    return result
+  }
+
+  function toggleTask(id: string): void {
+    const userId = userStore.currentUserId
+    if (!userId || !todoService.toggle(userId, id)) return
+    allTasks.value = todoService.list(userId)
+  }
+
+  function removeTask(id: string): void {
+    const userId = userStore.currentUserId
+    if (!userId || !todoService.remove(userId, id)) return
+    allTasks.value = todoService.list(userId)
+  }
+
+  return {
+    allTasks,
+    tasks,
+    doneCount,
+    addTask,
+    updateTask,
+    toggleTask,
+    removeTask
+  }
+})
