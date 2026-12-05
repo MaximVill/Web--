@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Task } from '../types/todo'
+import type { Task } from '../domain/todo'
 
 defineProps<{
   task: Task
@@ -10,6 +10,17 @@ defineEmits<{
   edit: [task: Task]
   delete: [id: string]
 }>()
+
+const priorityLabels = ['Низкий', 'Обычный', 'Высокий', 'Срочный'] as const
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleString('ru-RU', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
 </script>
 
 <template>
@@ -21,12 +32,28 @@ defineEmits<{
       :checked="task.done"
       @change="$emit('toggle', task.id)"
     />
-    <label
-      :id="'title-' + task.id"
-      :for="'check-' + task.id"
-      class="task-item__title"
-      >{{ task.title }}</label
-    >
+    <div class="task-item__content">
+      <label
+        :id="'title-' + task.id"
+        :for="'check-' + task.id"
+        class="task-item__title"
+        >{{ task.title }}</label
+      >
+      <div class="task-item__meta">
+        <span class="priority-chip" :class="`priority-chip--${task.priority}`">
+          Приоритет: {{ priorityLabels[task.priority] }}
+        </span>
+        <time v-if="task.startDate" :datetime="task.startDate">
+          Начало: {{ formatDate(task.startDate) }}
+        </time>
+        <time v-if="task.dueDate" :datetime="task.dueDate">
+          Дедлайн: {{ formatDate(task.dueDate) }}
+        </time>
+        <span v-for="tag in task.tags" :key="tag" class="task-tag">{{
+          tag
+        }}</span>
+      </div>
+    </div>
     <div class="task-item__actions">
       <button
         :id="'edit-btn-' + task.id"
@@ -60,7 +87,7 @@ defineEmits<{
           focusable="false"
         >
           <path
-            d="M5 7h14M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"
+            d="M5 7h14M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l-1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"
           />
         </svg>
       </button>

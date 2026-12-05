@@ -1,35 +1,140 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, useTemplateRef } from 'vue'
-import type { Task } from '../types/todo'
+import {
+  computed,
+  nextTick,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
+import type { Task, TodoDraft } from '../domain/todo'
+import {
+  filterTasksByDueDate,
+  sortTasks,
+  type TaskDateView
+} from '../domain/todoRules'
 import TodoList from '../components/TodoList.vue'
 import AddTodoModal from '../components/AddTodoModal.vue'
 import SearchBar from '../components/SearchBar.vue'
 import { useTodoStore } from '../stores/todo'
 
-const todoStore = useTodoStore()
+type ViewKey = 'search' | 'all' | 'today' | 'upcoming' | 'completed'
 
+const views: { key: ViewKey; label: string }[] = [
+  { key: 'search', label: 'Поиск' },
+  { key: 'all', label: 'Все' },
+  { key: 'today', label: 'На сегодня' },
+  { key: 'upcoming', label: 'Грядущие' },
+  { key: 'completed', label: 'Выполненные' }
+]
+
+const todoStore = useTodoStore()
+const activeView = ref<ViewKey>('search')
 const isModalOpen = ref(false)
 const editingTask = ref<Task | null>(null)
 const search = ref('')
+const selectedTag = ref('')
+const showCompletedToday = ref(false)
+const showCompletedUpcoming = ref(false)
+const now = ref(new Date())
 const addButtonEl = useTemplateRef<HTMLButtonElement>('addButton')
 
-const today = new Date().toLocaleDateString('ru-RU', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long'
+const clockId = window.setInterval(() => {
+  now.value = new Date()
+}, 60_000)
+onUnmounted(() => window.clearInterval(clockId))
+
+const today = computed(() =>
+  now.value.toLocaleDateString('ru-RU', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long'
+  })
+)
+
+const tagOptions = computed(() =>
+  [...new Set(todoStore.tasks.flatMap((task) => task.tags))].sort((a, b) =>
+    a.localeCompare(b, 'ru')
+  )
+)
+
+watch(tagOptions, (tags) => {
+  if (selectedTag.value && !tags.includes(selectedTag.value))
+    selectedTag.value = ''
 })
 
-// search filter, done tasks go to the bottom
 const visibleTasks = computed(() => {
-  const query = search.value.trim().toLowerCase()
-  return todoStore.tasks
-    .filter((t) => t.title.toLowerCase().includes(query))
-    .sort((a, b) => Number(a.done) - Number(b.done))
+  let tasks: Task[]
+  switch (activeView.value) {
+    case 'search': {
+      const query = search.value.trim().toLocaleLowerCase('ru')
+      tasks = todoStore.tasks.filter(
+        (task) =>
+          !task.done &&
+          task.title.toLocaleLowerCase('ru').includes(query) &&
+          (!selectedTag.value || task.tags.includes(selectedTag.value))
+      )
+      break
+    }
+    case 'all':
+      tasks = todoStore.tasks
+      break
+    case 'today':
+    case 'upcoming':
+      tasks = filterTasksByDueDate(
+        todoStore.tasks,
+        activeView.value as TaskDateView,
+        now.value,
+        activeView.value === 'today'
+          ? showCompletedToday.value
+          : showCompletedUpcoming.value
+      )
+      break
+    case 'completed':
+      tasks = todoStore.tasks.filter((task) => task.done)
+      break
+  }
+  return sortTasks(tasks)
 })
 
-// for screen readers
+const listHeading = computed(
+  () =>
+    views.find((view) => view.key === activeView.value)?.label ?? 'Список задач'
+)
+
+const emptyState = computed(() => {
+  if (!todoStore.tasks.length) {
+    return {
+      title: 'Пока нет задач',
+      text: 'Добавьте первую задачу — она сохранится в этом браузере.'
+    }
+  }
+  const messages: Record<ViewKey, { title: string; text: string }> = {
+    search: {
+      title: 'Ничего не найдено',
+      text: 'Измените запрос или снимите фильтр метки.'
+    },
+    all: { title: 'Задач нет', text: 'Добавьте новую задачу.' },
+    today: {
+      title: 'На сегодня задач нет',
+      text: 'Здесь появятся задачи с дедлайном сегодня.'
+    },
+    upcoming: {
+      title: 'На этой неделе задач нет',
+      text: 'Здесь появятся задачи с дедлайном до конца недели.'
+    },
+    completed: {
+      title: 'Выполненных задач нет',
+      text: 'Завершённые задачи будут отображаться здесь.'
+    }
+  }
+  return messages[activeView.value]
+})
+
 const searchMessage = computed(() =>
-  search.value ? `Найдено задач: ${visibleTasks.value.length}` : ''
+  activeView.value === 'search' && (search.value || selectedTag.value)
+    ? `Найдено задач: ${visibleTasks.value.length}`
+    : ''
 )
 
 function openModal(task: Task | null = null) {
@@ -42,28 +147,22 @@ function closeModal() {
   editingTask.value = null
 }
 
-function saveTask(title: string) {
-  if (editingTask.value) {
-    todoStore.updateTask(editingTask.value.id, title)
-  } else {
-    todoStore.addTask(title)
-  }
-  closeModal()
+function saveTask(draft: TodoDraft) {
+  const result = editingTask.value
+    ? todoStore.updateTask(editingTask.value.id, draft)
+    : todoStore.addTask(draft)
+  if (result?.ok) closeModal()
 }
 
 async function deleteTask(id: string) {
   todoStore.removeTask(id)
 
-  // move focus to the first task or to the add button
   await nextTick()
   const firstCheckbox = document.querySelector<HTMLInputElement>(
     '.task-item__checkbox'
   )
-  if (firstCheckbox) {
-    firstCheckbox.focus()
-  } else {
-    addButtonEl.value?.focus()
-  }
+  if (firstCheckbox) firstCheckbox.focus()
+  else addButtonEl.value?.focus()
 }
 </script>
 
@@ -73,8 +172,33 @@ async function deleteTask(id: string) {
     <p class="page__subtitle">{{ today }}</p>
   </div>
 
+  <div class="view-tabs" role="group" aria-label="Представления задач">
+    <button
+      v-for="view in views"
+      :key="view.key"
+      type="button"
+      class="view-tabs__button"
+      :class="{ 'view-tabs__button--active': activeView === view.key }"
+      :aria-pressed="activeView === view.key"
+      @click="activeView = view.key"
+    >
+      {{ view.label }}
+    </button>
+  </div>
+
   <div class="controls">
-    <SearchBar v-model="search" />
+    <div v-if="activeView === 'search'" class="controls__filters">
+      <SearchBar v-model="search" />
+      <div class="tag-filter">
+        <label for="tag-filter" class="visually-hidden">Фильтр по метке</label>
+        <select id="tag-filter" v-model="selectedTag" class="form-group__input">
+          <option value="">Все метки</option>
+          <option v-for="tag in tagOptions" :key="tag" :value="tag">
+            {{ tag }}
+          </option>
+        </select>
+      </div>
+    </div>
     <button
       ref="addButton"
       type="button"
@@ -93,16 +217,30 @@ async function deleteTask(id: string) {
     </button>
   </div>
 
+  <div v-if="activeView === 'today'" class="view-options">
+    <label class="checkbox-label">
+      <input v-model="showCompletedToday" type="checkbox" />
+      Показать выполненные
+    </label>
+  </div>
+  <div v-else-if="activeView === 'upcoming'" class="view-options">
+    <label class="checkbox-label">
+      <input v-model="showCompletedUpcoming" type="checkbox" />
+      Показать выполненные
+    </label>
+  </div>
+
   <section class="tasks-section">
     <div class="tasks-section__head">
-      <h2 id="list-heading">Список задач</h2>
+      <h2 id="list-heading">{{ listHeading }}</h2>
       <span v-if="todoStore.tasks.length" class="tasks-section__count">
         Выполнено: {{ todoStore.doneCount }} из {{ todoStore.tasks.length }}
       </span>
     </div>
     <TodoList
       :tasks="visibleTasks"
-      :searching="todoStore.tasks.length > 0"
+      :empty-title="emptyState.title"
+      :empty-text="emptyState.text"
       @toggle="todoStore.toggleTask"
       @edit="openModal"
       @delete="deleteTask"

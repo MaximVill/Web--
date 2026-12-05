@@ -5,7 +5,8 @@ import type { Task } from '../types/todo'
 // searching: у пользователя есть задачи, но поиск ничего не нашёл
 defineProps<{
   tasks: Task[]
-  searching: boolean
+  emptyTitle: string
+  emptyText: string
 }>()
 
 defineEmits<{
@@ -75,15 +76,7 @@ defineEmits<{
         stroke-linecap="round"
       />
     </svg>
-    <h3 class="empty-state__title">
-      {{ searching ? 'Ничего не найдено' : 'Пока нет задач' }}
-    </h3>
-    <p class="empty-state__text">
-      {{
-        searching
-          ? 'Попробуйте изменить запрос или очистить поиск.'
-          : 'Добавьте первую задачу, она сохранится в этом браузере.'
-      }}
-    </p>
+    <h3 class="empty-state__title">{{ emptyTitle }}</h3>
+    <p class="empty-state__text">{{ emptyText }}</p>
   </div>
 </template>
