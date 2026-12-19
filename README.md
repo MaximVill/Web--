@@ -24,30 +24,28 @@ node dist/task1.js  # запуск задачи (номер файла 1–9)
 ```
 
 ### Задание 1
-![alt text](src/images/task1.png)
+![alt text](images/task1.png)
 
 ### Задание 2
-![alt text](src/images/task2.png)
+![alt text](images/task2.png)
 
 ### Задание 3
-![alt text](src/images/task3.png)
+![alt text](images/task3.png)
 
 ### Задание 4
-![alt text](src/images/task4.png)
+![alt text](images/task4.png)
 
 ### Задание 5
-![alt text](src/images/task5.png)
+![alt text](images/task5.png)
 
 ### Задание 6
-![alt text](src/images/task6.png)
+![alt text](images/task6.png)
 
 ### Задание 7
-![alt text](src/images/task7.png)
+![alt text](images/task7.png)
 
 ### Задание 8
-![alt text](src/images/task8.png)
+![alt text](images/task8.png)
 
 ### Задание 9
-![alt text](src/images/task9.png)
-
-После изменения исходников повторите `npm run build`.
+![alt text](images/task9.png)
